@@ -127,37 +127,36 @@ async function joinRoom(){
       say("homeMessage","This room is already full.");
       return;
     }
-
+let abortReason = "";
+    
     const result=await roomRef.transaction(room=>{
-      if(!room || room.status!=="waiting")return;
+      if(!room){
+  abortReason = "Room does not exist";
+  return;
+}
 
-      room.players=toList(room.players);
-      room.deck=toList(room.deck);
-      room.discard=toList(room.discard);
+if(room.status !== "waiting"){
+  abortReason = "Room is not waiting";
+  return;
+}
 
-      if(!room.players[1])room.players[1]={id:null,name:"",hand:[]};
-      if(room.players[1].id)return;
+if(!room.players || !room.deck){
+  abortReason = "Missing players or deck";
+  return;
+}
 
-      room.players[1]={id:uid,name,hand:[]};
-      deal(room.players[1].hand,room,7);
-      room.status="playing";
-      room.message=name+" joined. Your turn starts now!";
-      room.lastActionAt=Date.now();
-
-      return room;
+if(room.players[1] && room.players[1].id){
+  abortReason = "Player 2 slot is already occupied";
+  return;
+};
     });
     
 if(!result.committed){
-  const latest = result.snapshot.val();
-
-  console.log("JOIN TRANSACTION FAILED");
-  console.log("Room data:", latest);
-  console.log("Room status:", latest?.status);
-  console.log("Players:", latest?.players);
-  console.log("Player 2:", latest?.players?.[1]);
+  console.log("Join aborted:", abortReason);
+  console.log("Firebase room:", result.snapshot.val());
 
   say("homeMessage",
-    "Join was not committed. Check the browser console for details.");
+    "Join failed: " + (abortReason || "Unknown transaction failure"));
   return;
 }
 
