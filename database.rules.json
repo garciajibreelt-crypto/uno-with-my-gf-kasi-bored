@@ -1,11 +1,9 @@
 {
   "rules": {
-    ".read": false,
-    ".write": false,
     "rooms": {
       "$roomId": {
-        ".read": "auth != null",
-        ".write": "auth != null"
+        ".read": "auth != null && (data.child('players/0/id').val() == auth.uid || data.child('players/1/id').val() == auth.uid || (data.child('status').val() == 'waiting' && data.child('players/1/id').val() == null))",
+        ".write": "auth != null && (!data.exists() || data.child('players/0/id').val() == auth.uid || data.child('players/1/id').val() == auth.uid || (data.child('status').val() == 'waiting' && data.child('players/1/id').val() == null))"
       }
     }
   }
