@@ -77,12 +77,20 @@ async function createRoom(){
   }catch(e){say("homeMessage",e.message);}
 }
 
+
 async function joinRoom(){
   const name=cleanName();
   const entered=$("roomCodeInput").value.trim().toUpperCase();
 
-  if(!name){say("homeMessage","Enter your name first.");return;}
-  if(entered.length!==5){say("homeMessage","Enter the 5-character room code.");return;}
+  if(!name){
+    say("homeMessage","Enter your name first.");
+    return;
+  }
+
+  if(entered.length!==5){
+    say("homeMessage","Enter the 5-character room code.");
+    return;
+  }
 
   try{
     await ensureAuth();
@@ -90,39 +98,49 @@ async function joinRoom(){
     roomId=entered;
     roomRef=db.ref("rooms/"+roomId);
 
-    let reason="Unknown joining error";
+    // Load the room from Firebase before starting a transaction.
+    const snapshot=await roomRef.once("value");
+
+    if(!snapshot.exists()){
+      say("homeMessage","Room not found. Check the room code.");
+      return;
+    }
+
+    let reason="Unable to join room.";
 
     const result=await roomRef.transaction(r=>{
-      if(!r){
-        reason="Room does not exist";
-        return;
-      }
+      if(!r)return;
 
       if(r.status!=="waiting"){
-        reason="Room status is: "+r.status;
+        reason="Game already started or room is full.";
         return;
       }
 
       if(!r.players || !r.players[0]){
-        reason="Player 1 data is missing";
+        reason="Invalid room data.";
         return;
       }
 
-      if(r.players[1]?.id){
-        reason="Room already has a second player";
+      if(r.players[1] && r.players[1].id){
+        reason="Room is already full.";
         return;
       }
 
       if(!Array.isArray(r.deck)){
-        reason="Deck data is invalid";
+        reason="Invalid game deck.";
         return;
       }
 
-      r.players[1]={id:uid,name,hand:[]};
+      r.players[1]={
+        id:uid,
+        name:name,
+        hand:[]
+      };
+
       deal(r.players[1].hand,r,7);
 
       r.status="playing";
-      r.message=name+" joined. Your turn starts now!";
+      r.message=name+" joined. Let the game begin!";
       r.lastActionAt=Date.now();
 
       reason="";
@@ -141,6 +159,7 @@ async function joinRoom(){
     say("homeMessage","Join error: "+e.message);
   }
 }
+
 
 function listenRoom(){
   if(roomListener&&roomRef)roomRef.off("value",roomListener);
