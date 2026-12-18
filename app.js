@@ -87,104 +87,118 @@ async function joinRoom(){
     say("homeMessage","Enter your name first.");
     return;
   }
-
-  if(entered.length !== 5){
-    say("homeMessage","Enter the 5-character room code.");
+  if(!/^[A-Z0-9]{5}$/.test(entered)){
+    say("homeMessage","Enter a valid 5-character room code.");
     return;
   }
 
   try{
     await ensureAuth();
 
-    roomId = entered;
-    roomRef = db.ref("rooms/" + roomId);
-
-    const snapshot = await roomRef.once("value");
+    const joiningRef = db.ref("rooms/" + entered);
+    const snapshot = await joiningRef.once("value");
 
     if(!snapshot.exists()){
       say("homeMessage","Room not found. Check the room code.");
       return;
     }
 
-    let failure = "Unable to join room.";
+    const existing = snapshot.val();
+    if(!existing || existing.status !== "waiting"){
+      say("homeMessage","This room is not waiting for a player. Create a new room.");
+      return;
+    }
 
-    const result = await roomRef.transaction(r => {
-      if(!r){
-        failure = "Room data is empty.";
+    let failure = "The room could not be joined. Please create a new room and try again.";
+
+    const result = await joiningRef.transaction(room => {
+      if(room === null){
+        failure = "Room not found. Check the room code.";
         return;
       }
 
-      if(r.status !== "waiting"){
-        failure = "The game has already started or the room is full.";
+      if(room.status !== "waiting"){
+        failure = "This room is no longer waiting for a player.";
         return;
       }
 
-      if(!r.players || !r.deck){
-        failure = "Invalid room data.";
+      // Firebase may return numeric-key objects instead of arrays.
+      if(!Array.isArray(room.players)){
+        const source = room.players || {};
+        room.players = Object.keys(source)
+          .filter(k => /^\\d+$/.test(k))
+          .sort((a,b) => Number(a)-Number(b))
+          .map(k => source[k]);
+      }
+
+      if(!Array.isArray(room.deck)){
+        const source = room.deck || {};
+        room.deck = Object.keys(source)
+          .filter(k => /^\\d+$/.test(k))
+          .sort((a,b) => Number(a)-Number(b))
+          .map(k => source[k]);
+      }
+
+      if(!room.players[0]){
+        failure = "Room data is incomplete. Create a new room.";
         return;
       }
 
-      if(!Array.isArray(r.players)){
-        r.players = Object.values(r.players);
-      }
-
-      if(!Array.isArray(r.deck)){
-        r.deck = Object.values(r.deck);
-      }
-
-      if(!r.players[0]){
-        failure = "First player is missing.";
+      const second = room.players[1];
+      if(second && second.id){
+        failure = "This room already has two players.";
         return;
       }
 
-      if(r.players[1] && r.players[1].id){
-        failure = "Room is already full.";
+      if(!Array.isArray(room.deck) || room.deck.length === 0){
+        failure = "The room's card deck is missing. Create a new room.";
         return;
       }
 
-      if(!r.deck.length){
-        failure = "The card deck is empty.";
+      room.players[1] = { id: uid, name: name, hand: [] };
+      deal(room.players[1].hand, room, 7);
+
+      if(room.players[1].hand.length !== 7){
+        failure = "There are not enough cards in this room. Create a new room.";
         return;
       }
 
-      r.players[1] = {
-        id: uid,
-        name: name,
-        hand: []
-      };
-
-      deal(r.players[1].hand, r, 7);
-
-      if(r.players[1].hand.length === 0){
-        failure = "Unable to deal cards.";
-        return;
-      }
-
-      r.status = "playing";
-      r.message = name + " joined. Let the game begin!";
-      r.lastActionAt = Date.now();
-
+      room.status = "playing";
+      room.message = name + " joined. Let the game begin!";
+      room.lastActionAt = Date.now();
       failure = "";
-      return r;
-    });
+      return room;
+    }, (error, committed, finalSnapshot) => {
+      if(error){
+        console.error("Firebase join transaction error:", error);
+      }
+    }, false);
 
     if(!result.committed){
-      console.error("Join transaction failed:", failure, result);
+      console.error("UNO join transaction was not committed", {
+        roomCode: entered,
+        uid: uid,
+        failure: failure,
+        room: result.snapshot ? result.snapshot.val() : null
+      });
       say("homeMessage", failure);
       return;
     }
 
+    roomId = entered;
+    roomRef = joiningRef;
     playerId = 1;
     listenRoom();
 
   }catch(e){
-    console.error("Join error:", e);
-    say("homeMessage", "Join error: " + e.message);
+    console.error("UNO join failed:", e);
+    if(e && (e.code === "PERMISSION_DENIED" || /permission/i.test(e.message || ""))){
+      say("homeMessage","Firebase denied access. Confirm Anonymous Authentication is enabled and the published rules allow signed-in users to read and write /rooms.");
+    }else{
+      say("homeMessage","Join failed: " + (e.message || "Unknown Firebase error"));
+    }
   }
 }
- 
-
-
 
 function listenRoom(){
   if(roomListener&&roomRef)roomRef.off("value",roomListener);
