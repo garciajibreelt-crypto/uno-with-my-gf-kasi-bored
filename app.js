@@ -146,11 +146,20 @@ async function joinRoom(){
 
       return room;
     });
+    
+if(!result.committed){
+  const latest = result.snapshot.val();
 
-    if(!result.committed){
-      say("homeMessage","Room was found, but Firebase could not save the join. Check database write permissions.");
-      return;
-    }
+  console.log("JOIN TRANSACTION FAILED");
+  console.log("Room data:", latest);
+  console.log("Room status:", latest?.status);
+  console.log("Players:", latest?.players);
+  console.log("Player 2:", latest?.players?.[1]);
+
+  say("homeMessage",
+    "Join was not committed. Check the browser console for details.");
+  return;
+}
 
     playerId=1;
     listenRoom();
