@@ -1,10 +1,10 @@
 // Firebase setup: replace these values with your own Firebase Web App config.
 const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-  databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.firebaseio.com",
-  projectId: "YOUR_PROJECT_ID",
-  appId: "YOUR_APP_ID"
+  apiKey: "AIzaSyCx_zJOzVWRIiUsGtlTV0rsdCIpQ-f4Ek0",
+  authDomain: "uno-with-my-gf-kasi-bore-b34d9.firebaseapp.com",
+  databaseURL: "https://uno-with-my-gf-kasi-bore-b34d9-default-rtdb.firebaseio.com/",
+  projectId: "uno-with-my-gf-kasi-bore-b34d9",
+  appId: "1:187054992516:web:800c976b057c1256f7a6d1"
 };
 
 const $ = id => document.getElementById(id);
