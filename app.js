@@ -89,24 +89,52 @@ async function createRoom(){
     playerId=0;listenRoom();$("roomCodeDisplay").textContent=roomId;showScreen("waiting");
   }catch(e){say("homeMessage",e.message);}
 }
+
 async function joinRoom(){
   const name=cleanName();
-  const entered=$("roomCodeInput").value.trim().toUpperCase().replace(/\s+/g,"");
+  const entered=$("roomCodeInput").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
+
   if(!name){say("homeMessage","Enter your name first.");return;}
-  if(entered.length!==5){say("homeMessage","Enter the 5-character room code.");return;}
+  if(entered.length!==5){say("homeMessage","Enter the exact 5-character room code.");return;}
 
   try{
     await ensureAuth();
     roomId=entered;
     roomRef=db.ref("rooms/"+roomId);
 
+    const roomSnapshot=await roomRef.once("value");
+
+    if(!roomSnapshot.exists()){
+      say("homeMessage","Room not found. Check the host's displayed code.");
+      return;
+    }
+
+    const roomData=roomSnapshot.val();
+    const players=toList(roomData.players);
+    const deck=toList(roomData.deck);
+
+    if(roomData.status!=="waiting"){
+      say("homeMessage","This room has already started.");
+      return;
+    }
+
+    if(!players.length || !deck.length){
+      say("homeMessage","Room data is incomplete. Create a new room.");
+      return;
+    }
+
+    if(players[1] && players[1].id){
+      say("homeMessage","This room is already full.");
+      return;
+    }
+
     const result=await roomRef.transaction(room=>{
-      if(!room)return;
+      if(!room || room.status!=="waiting")return;
+
       room.players=toList(room.players);
       room.deck=toList(room.deck);
       room.discard=toList(room.discard);
 
-      if(room.status!=="waiting" || room.players.length<1 || !room.deck.length)return;
       if(!room.players[1])room.players[1]={id:null,name:"",hand:[]};
       if(room.players[1].id)return;
 
@@ -115,30 +143,24 @@ async function joinRoom(){
       room.status="playing";
       room.message=name+" joined. Your turn starts now!";
       room.lastActionAt=Date.now();
+
       return room;
     });
 
     if(!result.committed){
-      const latest=result.snapshot && result.snapshot.val();
-      if(!latest){
-        say("homeMessage","Room code not found. Check the 5-character code on the host's screen and create a fresh room if needed.");
-      }else if(latest.status!=="waiting"){
-        say("homeMessage","This room has already started. The host needs to create a new room.");
-      }else if(toList(latest.players)[1] && toList(latest.players)[1].id){
-        say("homeMessage","This room already has two players. Create a new room.");
-      }else{
-        say("homeMessage","The room exists, but its saved game data is incomplete. Create a new room and try again.");
-      }
+      say("homeMessage","Room was found, but Firebase could not save the join. Check database write permissions.");
       return;
     }
 
     playerId=1;
     listenRoom();
+
   }catch(e){
     console.error("Join room failed:",e);
-    say("homeMessage",e.message||"Couldn't join the room. Check the internet connection and Firebase access rules.");
+    say("homeMessage","Firebase error: "+(e.message||"Unknown error"));
   }
 }
+
 function listenRoom(){
   if(roomListener&&roomRef)roomRef.off("value",roomListener);
   roomListener=snap=>{
