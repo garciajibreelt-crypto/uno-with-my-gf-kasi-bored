@@ -78,16 +78,17 @@ async function createRoom(){
 }
 
 
+
 async function joinRoom(){
-  const name=cleanName();
-  const entered=$("roomCodeInput").value.trim().toUpperCase();
+  const name = cleanName();
+  const entered = $("roomCodeInput").value.trim().toUpperCase();
 
   if(!name){
     say("homeMessage","Enter your name first.");
     return;
   }
 
-  if(entered.length!==5){
+  if(entered.length !== 5){
     say("homeMessage","Enter the 5-character room code.");
     return;
   }
@@ -95,70 +96,94 @@ async function joinRoom(){
   try{
     await ensureAuth();
 
-    roomId=entered;
-    roomRef=db.ref("rooms/"+roomId);
+    roomId = entered;
+    roomRef = db.ref("rooms/" + roomId);
 
-    // Load the room from Firebase before starting a transaction.
-    const snapshot=await roomRef.once("value");
+    const snapshot = await roomRef.once("value");
 
     if(!snapshot.exists()){
       say("homeMessage","Room not found. Check the room code.");
       return;
     }
 
-    let reason="Unable to join room.";
+    let failure = "Unable to join room.";
 
-    const result=await roomRef.transaction(r=>{
-      if(!r)return;
-
-      if(r.status!=="waiting"){
-        reason="Game already started or room is full.";
+    const result = await roomRef.transaction(r => {
+      if(!r){
+        failure = "Room data is empty.";
         return;
       }
 
-      if(!r.players || !r.players[0]){
-        reason="Invalid room data.";
+      if(r.status !== "waiting"){
+        failure = "The game has already started or the room is full.";
+        return;
+      }
+
+      if(!r.players || !r.deck){
+        failure = "Invalid room data.";
+        return;
+      }
+
+      if(!Array.isArray(r.players)){
+        r.players = Object.values(r.players);
+      }
+
+      if(!Array.isArray(r.deck)){
+        r.deck = Object.values(r.deck);
+      }
+
+      if(!r.players[0]){
+        failure = "First player is missing.";
         return;
       }
 
       if(r.players[1] && r.players[1].id){
-        reason="Room is already full.";
+        failure = "Room is already full.";
         return;
       }
 
-      if(!Array.isArray(r.deck)){
-        reason="Invalid game deck.";
+      if(!r.deck.length){
+        failure = "The card deck is empty.";
         return;
       }
 
-      r.players[1]={
-        id:uid,
-        name:name,
-        hand:[]
+      r.players[1] = {
+        id: uid,
+        name: name,
+        hand: []
       };
 
-      deal(r.players[1].hand,r,7);
+      deal(r.players[1].hand, r, 7);
 
-      r.status="playing";
-      r.message=name+" joined. Let the game begin!";
-      r.lastActionAt=Date.now();
+      if(r.players[1].hand.length === 0){
+        failure = "Unable to deal cards.";
+        return;
+      }
 
-      reason="";
+      r.status = "playing";
+      r.message = name + " joined. Let the game begin!";
+      r.lastActionAt = Date.now();
+
+      failure = "";
       return r;
     });
 
     if(!result.committed){
-      say("homeMessage",reason);
+      console.error("Join transaction failed:", failure, result);
+      say("homeMessage", failure);
       return;
     }
 
-    playerId=1;
+    playerId = 1;
     listenRoom();
 
   }catch(e){
-    say("homeMessage","Join error: "+e.message);
+    console.error("Join error:", e);
+    say("homeMessage", "Join error: " + e.message);
   }
 }
+ 
+
 
 
 function listenRoom(){
