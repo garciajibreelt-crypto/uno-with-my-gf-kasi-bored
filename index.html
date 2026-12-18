@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#17152b" />
+  <title>UNO Together</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <a class="brand" href="#"><span class="brand-mark">UNO</span><span>Together</span></a>
+      <span class="online-pill"><i></i> ONLINE PLAY</span>
+    </header>
+
+    <section id="home" class="panel home-panel">
+      <div class="hero">
+        <div class="eyebrow">A LITTLE FRIENDLY COMPETITION</div>
+        <h1>Two players.<br><span>One last card.</span></h1>
+        <p>Create a private room, invite your favorite person, and see who gets rid of all their cards first.</p>
+        <div class="hero-cards" aria-hidden="true">
+          <div class="mini-card red">7</div><div class="mini-card yellow">UNO</div>
+          <div class="mini-card blue">↻</div><div class="mini-card green">2</div>
+        </div>
+      </div>
+      <div class="join-box">
+        <h2>Ready to play?</h2>
+        <label for="playerName">Your name</label>
+        <input id="playerName" maxlength="18" placeholder="Enter your name" autocomplete="nickname" />
+        <button id="createBtn" class="primary">Create a room <span>＋</span></button>
+        <div class="or"><span>OR JOIN WITH A CODE</span></div>
+        <div class="join-row">
+          <input id="roomCodeInput" maxlength="5" placeholder="ROOM CODE" />
+          <button id="joinBtn" class="secondary">Join</button>
+        </div>
+        <p id="homeMessage" class="message"></p>
+      </div>
+    </section>
+
+    <section id="waiting" class="panel waiting-panel hidden">
+      <div class="eyebrow">YOUR PRIVATE ROOM</div>
+      <h1>Waiting for your<br><span>player two...</span></h1>
+      <p>Send this room code to your girlfriend so she can join.</p>
+      <div class="room-code" id="roomCodeDisplay">-----</div>
+      <button id="copyCodeBtn" class="primary">Copy room code</button>
+      <p id="waitingMessage" class="message">This page will start the game when the second player joins.</p>
+      <button id="leaveWaitingBtn" class="text-button">Leave room</button>
+    </section>
+
+    <section id="game" class="game hidden">
+      <div class="game-heading">
+        <div><div class="eyebrow">PRIVATE MATCH</div><h2>Room <span id="gameRoomCode"></span></h2></div>
+        <button id="copyGameCodeBtn" class="small-button">Copy invite code</button>
+      </div>
+      <div class="status-banner" id="statusBanner">Waiting for players...</div>
+      <div class="opponent-area">
+        <div class="player-label"><span class="avatar">✦</span><div><strong id="opponentName">Opponent</strong><small id="opponentCount">7 cards</small></div><span id="opponentTurn" class="turn-tag hidden">THEIR TURN</span></div>
+        <div id="opponentHand" class="opponent-hand"></div>
+      </div>
+      <div class="table-area">
+        <div class="deck-zone">
+          <div class="deck-card" id="drawPile"><span>UNO</span></div>
+          <small>DRAW PILE</small>
+        </div>
+        <div class="discard-zone">
+          <div id="discardCard" class="uno-card discard-card"><span>?</span></div>
+          <small>DISCARD PILE</small>
+        </div>
+        <div class="current-color" id="currentColor">COLOR: —</div>
+      </div>
+      <div class="player-area">
+        <div class="player-label"><span class="avatar me">♥</span><div><strong id="myName">You</strong><small id="myCount">7 cards</small></div><span id="myTurn" class="turn-tag hidden">YOUR TURN</span></div>
+        <div id="myHand" class="my-hand"></div>
+        <div class="game-actions">
+          <button id="drawBtn" class="secondary">Draw card</button>
+          <button id="passBtn" class="secondary hidden">Pass turn</button>
+          <button id="unoBtn" class="uno-button">UNO!</button>
+        </div>
+      </div>
+      <p id="gameMessage" class="message game-message"></p>
+      <button id="leaveGameBtn" class="text-button">Leave game</button>
+    </section>
+
+    <section id="result" class="panel result-panel hidden">
+      <div class="eyebrow">MATCH COMPLETE</div>
+      <div class="trophy">🏆</div>
+      <h1 id="winnerTitle">You won!</h1>
+      <p id="winnerSubtitle">Great game!</p>
+      <button id="rematchBtn" class="primary">Play again</button>
+      <button id="backHomeBtn" class="text-button">Back to home</button>
+    </section>
+
+    <footer>Made for two people who love a little competition. <span>♥</span></footer>
+  </main>
+
+  <div id="colorModal" class="modal hidden">
+    <div class="modal-card">
+      <h2>Choose a color</h2>
+      <p>Which color should the next player match?</p>
+      <div class="color-options">
+        <button data-color="red" class="color-choice red"></button>
+        <button data-color="yellow" class="color-choice yellow"></button>
+        <button data-color="green" class="color-choice green"></button>
+        <button data-color="blue" class="color-choice blue"></button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
