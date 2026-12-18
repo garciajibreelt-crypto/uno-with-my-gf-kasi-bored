@@ -76,22 +76,72 @@ async function createRoom(){
     playerId=0;listenRoom();$("roomCodeDisplay").textContent=roomId;showScreen("waiting");
   }catch(e){say("homeMessage",e.message);}
 }
+
 async function joinRoom(){
-  const name=cleanName(),entered=$("roomCodeInput").value.trim().toUpperCase();
+  const name=cleanName();
+  const entered=$("roomCodeInput").value.trim().toUpperCase();
+
   if(!name){say("homeMessage","Enter your name first.");return;}
   if(entered.length!==5){say("homeMessage","Enter the 5-character room code.");return;}
+
   try{
-    await ensureAuth();roomId=entered;roomRef=db.ref("rooms/"+roomId);
+    await ensureAuth();
+
+    roomId=entered;
+    roomRef=db.ref("rooms/"+roomId);
+
+    let reason="Unknown joining error";
+
     const result=await roomRef.transaction(r=>{
-      if(!r||r.status!=="waiting"||r.players[1].id)return;
-      r.players[1]={id:uid,name,hand:[]};deal(r.players[1].hand,r,7);
-      r.status="playing";r.message=name+" joined. Your turn starts now!";r.lastActionAt=Date.now();
+      if(!r){
+        reason="Room does not exist";
+        return;
+      }
+
+      if(r.status!=="waiting"){
+        reason="Room status is: "+r.status;
+        return;
+      }
+
+      if(!r.players || !r.players[0]){
+        reason="Player 1 data is missing";
+        return;
+      }
+
+      if(r.players[1]?.id){
+        reason="Room already has a second player";
+        return;
+      }
+
+      if(!Array.isArray(r.deck)){
+        reason="Deck data is invalid";
+        return;
+      }
+
+      r.players[1]={id:uid,name,hand:[]};
+      deal(r.players[1].hand,r,7);
+
+      r.status="playing";
+      r.message=name+" joined. Your turn starts now!";
+      r.lastActionAt=Date.now();
+
+      reason="";
       return r;
     });
-    if(!result.committed){say("homeMessage","Room not found, already full, or game already started.");return;}
-    playerId=1;listenRoom();
-  }catch(e){say("homeMessage",e.message);}
+
+    if(!result.committed){
+      say("homeMessage",reason);
+      return;
+    }
+
+    playerId=1;
+    listenRoom();
+
+  }catch(e){
+    say("homeMessage","Join error: "+e.message);
+  }
 }
+
 function listenRoom(){
   if(roomListener&&roomRef)roomRef.off("value",roomListener);
   roomListener=snap=>{
