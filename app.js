@@ -1,4 +1,3 @@
-// Firebase setup: replace these values with your own Firebase Web App config.
 // For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
   apiKey: "AIzaSyCx_zJOzVWRIiUsGtlTV0rsdCIpQ-f4Ek0",
@@ -66,6 +65,16 @@ async function ensureAuth(){
   uid=auth.currentUser.uid;
 }
 function cleanName(){return $("playerName").value.trim().slice(0,18);}
+
+function toList(value){
+  if(Array.isArray(value))return value;
+  if(!value || typeof value!=="object")return [];
+  return Object.keys(value)
+    .filter(key=>/^\d+$/.test(key))
+    .sort((a,b)=>Number(a)-Number(b))
+    .map(key=>value[key]);
+}
+
 async function createRoom(){
   if(!cleanName()){say("homeMessage","Enter your name first.");return;}
   try{
@@ -81,20 +90,54 @@ async function createRoom(){
   }catch(e){say("homeMessage",e.message);}
 }
 async function joinRoom(){
-  const name=cleanName(),entered=$("roomCodeInput").value.trim().toUpperCase();
+  const name=cleanName();
+  const entered=$("roomCodeInput").value.trim().toUpperCase().replace(/\s+/g,"");
   if(!name){say("homeMessage","Enter your name first.");return;}
   if(entered.length!==5){say("homeMessage","Enter the 5-character room code.");return;}
+
   try{
-    await ensureAuth();roomId=entered;roomRef=db.ref("rooms/"+roomId);
-    const result=await roomRef.transaction(r=>{
-      if(!r||r.status!=="waiting"||r.players[1].id)return;
-      r.players[1]={id:uid,name,hand:[]};deal(r.players[1].hand,r,7);
-      r.status="playing";r.message=name+" joined. Your turn starts now!";r.lastActionAt=Date.now();
-      return r;
+    await ensureAuth();
+    roomId=entered;
+    roomRef=db.ref("rooms/"+roomId);
+
+    const result=await roomRef.transaction(room=>{
+      if(!room)return;
+      room.players=toList(room.players);
+      room.deck=toList(room.deck);
+      room.discard=toList(room.discard);
+
+      if(room.status!=="waiting" || room.players.length<1 || !room.deck.length)return;
+      if(!room.players[1])room.players[1]={id:null,name:"",hand:[]};
+      if(room.players[1].id)return;
+
+      room.players[1]={id:uid,name,hand:[]};
+      deal(room.players[1].hand,room,7);
+      room.status="playing";
+      room.message=name+" joined. Your turn starts now!";
+      room.lastActionAt=Date.now();
+      return room;
     });
-    if(!result.committed){say("homeMessage","Room not found, already full, or game already started.");return;}
-    playerId=1;listenRoom();
-  }catch(e){say("homeMessage",e.message);}
+
+    if(!result.committed){
+      const latest=result.snapshot && result.snapshot.val();
+      if(!latest){
+        say("homeMessage","Room code not found. Check the 5-character code on the host's screen and create a fresh room if needed.");
+      }else if(latest.status!=="waiting"){
+        say("homeMessage","This room has already started. The host needs to create a new room.");
+      }else if(toList(latest.players)[1] && toList(latest.players)[1].id){
+        say("homeMessage","This room already has two players. Create a new room.");
+      }else{
+        say("homeMessage","The room exists, but its saved game data is incomplete. Create a new room and try again.");
+      }
+      return;
+    }
+
+    playerId=1;
+    listenRoom();
+  }catch(e){
+    console.error("Join room failed:",e);
+    say("homeMessage",e.message||"Couldn't join the room. Check the internet connection and Firebase access rules.");
+  }
 }
 function listenRoom(){
   if(roomListener&&roomRef)roomRef.off("value",roomListener);
